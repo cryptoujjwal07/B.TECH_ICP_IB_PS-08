@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Environment variables
+.env
+*.env.local
+!*.env.example
+
+# Build outputs
+dist/
+build/
+web/dist/
+
+# Logs & temp workspaces
+*.log
+npm-debug.log*
+tmp/
+workspaces/
+.autodev-workspaces/
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Exam PDF (keep local, do not bloat repo)
+PS08_AutoDev_Daily_AI_Code_Push_System.pdf
