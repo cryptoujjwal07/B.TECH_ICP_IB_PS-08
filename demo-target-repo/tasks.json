@@ -1,0 +1,84 @@
+{
+  "project": "taskflow-demo-target",
+  "conventions": "Node.js ESM, Express 4, tests with node:test and node:assert/strict using built-in fetch",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "Add GET /health endpoint",
+      "description": "Add a GET /health route in src/app.js returning JSON { status: 'ok', uptime: process.uptime() } and unit tests in test/health.test.js",
+      "acceptance": [
+        "GET /health returns 200 JSON with status ok",
+        "Unit test in test/health.test.js passes"
+      ],
+      "priority": 1,
+      "dependsOn": [],
+      "filesHint": ["src/app.js", "test/"],
+      "status": "TODO"
+    },
+    {
+      "id": "T-002",
+      "title": "Add in-memory items store and GET /items",
+      "description": "Create src/store/items.js exporting an in-memory store with seed items and add GET /items in src/app.js returning { items, total }",
+      "acceptance": [
+        "GET /items returns 200 with items array and total count",
+        "Unit test verifies GET /items response shape"
+      ],
+      "priority": 1,
+      "dependsOn": [],
+      "filesHint": ["src/app.js", "src/store/"],
+      "status": "TODO"
+    },
+    {
+      "id": "T-003",
+      "title": "Add POST /items with input validation",
+      "description": "Add POST /items accepting { title, priority } where title is a non-empty string (min 2 chars) and priority is 1..5, returning 201 on valid input and 400 on invalid input",
+      "acceptance": [
+        "POST /items returns 400 for missing or short title",
+        "POST /items returns 201 with created item object"
+      ],
+      "priority": 2,
+      "dependsOn": ["T-002"],
+      "filesHint": ["src/app.js", "src/store/items.js"],
+      "status": "TODO"
+    },
+    {
+      "id": "T-004",
+      "title": "Add pagination and priority filter to GET /items",
+      "description": "Support ?page=1&limit=10&priority=... on GET /items returning { items, page, limit, total }",
+      "acceptance": [
+        "Pagination slices items properly",
+        "Priority query parameter filters matching items"
+      ],
+      "priority": 3,
+      "dependsOn": ["T-002"],
+      "filesHint": ["src/app.js"],
+      "status": "TODO"
+    },
+    {
+      "id": "T-005",
+      "title": "Add DELETE /items/:id endpoint",
+      "description": "Add DELETE /items/:id returning 200 on deletion and 404 when item id is not found",
+      "acceptance": [
+        "Returns 404 for unknown id",
+        "Removes item and returns 200 for existing id"
+      ],
+      "priority": 4,
+      "dependsOn": ["T-003"],
+      "filesHint": ["src/app.js", "src/store/items.js"],
+      "status": "TODO"
+    },
+    {
+      "id": "T-006",
+      "title": "Add X-Request-Id middleware",
+      "description": "Create src/middlewares/requestId.js that sets a unique X-Request-Id header on every response and mount it in src/app.js",
+      "acceptance": [
+        "Every response contains non-empty X-Request-Id header",
+        "Unit test verifies header presence"
+      ],
+      "priority": 5,
+      "dependsOn": ["T-001"],
+      "filesHint": ["src/middlewares/", "src/app.js"],
+      "status": "TODO"
+    }
+  ]
+}
