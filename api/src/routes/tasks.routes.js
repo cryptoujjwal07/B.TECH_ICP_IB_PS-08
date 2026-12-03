@@ -12,6 +12,7 @@ import {
   TasksPayloadSchema,
   validateTaskGraph,
   buildTasksJsonDocument,
+  analyzeTaskBacklog,
 } from '../services/tasks.service.js';
 import { decryptSecret } from '../services/crypto.service.js';
 import { syncTasksJsonToRepo, fetchTasksJsonFromRepo } from '../../../worker/src/git.js';
@@ -20,6 +21,17 @@ import { explainTaskIneligibility } from '../../../worker/src/picker.js';
 import { env } from '../config/env.js';
 
 const router = Router({ mergeParams: true });
+
+router.get('/insights', requireAuth, loadProjectAccess, async (req, res, next) => {
+  try {
+    const tasks = await Task.find({ projectId: req.project._id })
+      .select('taskId title description acceptance priority dependsOn filesHint status')
+      .lean();
+    return sendSuccess(res, { insights: analyzeTaskBacklog(tasks) });
+  } catch (err) {
+    next(err);
+  }
+});
 
 router.get('/', requireAuth, loadProjectAccess, async (req, res, next) => {
   try {

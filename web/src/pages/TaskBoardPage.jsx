@@ -13,6 +13,9 @@ import {
   Trash2,
   ExternalLink,
   X,
+  BarChart3,
+  AlertTriangle,
+  ShieldCheck,
 } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
@@ -38,6 +41,9 @@ export function TaskBoardPage() {
   const [aiLoading, setAiLoading] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
   const [runningNow, setRunningNow] = useState(false);
+  const [insights, setInsights] = useState(null);
+  const [insightsLoading, setInsightsLoading] = useState(false);
+  const [showInsights, setShowInsights] = useState(true);
 
   const loadAll = async () => {
     setError('');
@@ -46,6 +52,11 @@ export function TaskBoardPage() {
         apiRequest(`/projects/${id}`),
         apiRequest(`/projects/${id}/tasks`),
       ]);
+      setInsightsLoading(true);
+      apiRequest(`/projects/${id}/tasks/insights`)
+        .then((insightData) => setInsights(insightData.insights || null))
+        .catch(() => setInsights(null))
+        .finally(() => setInsightsLoading(false));
       setProject(pData.project);
       setRole(pData.role);
       setTasks(tData.items || []);
@@ -257,6 +268,76 @@ export function TaskBoardPage() {
           <div className="p-3 rounded-md bg-[#F85149]/15 border border-[#F85149]/40 text-xs text-[#FFA198]">
             {error}
           </div>
+        )}
+
+        {insights && (
+          <section className="rounded-xl border border-[#30363D] bg-[#0D1117] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowInsights((value) => !value)}
+              className="w-full flex flex-wrap items-center justify-between gap-3 p-4 text-left hover:bg-[#161B22]/70"
+            >
+              <div className="flex items-center gap-2">
+                <BarChart3 className="w-4 h-4 text-violet-300" />
+                <span className="text-sm font-semibold text-white">Backlog Health</span>
+                <span className="text-xs text-slate-500">Quality and readiness overview</span>
+              </div>
+              <span className="text-xs text-violet-300">{showInsights ? 'Hide report' : 'Show report'}</span>
+            </button>
+            {showInsights && (
+              <div className="border-t border-[#30363D] p-4 space-y-4">
+                <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-3">
+                  {[
+                    ['Health score', `${insights.score}/100`],
+                    ['Completion', `${insights.summary.completionPercent}%`],
+                    ['Ready to start', insights.summary.readyToStart],
+                    ['Blocked / human', insights.summary.blocked],
+                    ['Dependencies', insights.summary.dependencyCount],
+                    ['Findings', insights.summary.findings],
+                  ].map(([label, value]) => (
+                    <div key={label} className="rounded-lg border border-[#30363D] bg-[#161B22] p-3">
+                      <p className="text-[11px] text-slate-500">{label}</p>
+                      <p className="mt-1 text-lg font-semibold text-white tabular-nums">{value}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {Object.entries(insights.statusCounts).map(([status, count]) => (
+                    <span key={status} className="px-2 py-1 rounded-md bg-[#161B22] border border-[#30363D] text-[11px] text-slate-300">
+                      {status.replaceAll('_', ' ')}: <strong>{count}</strong>
+                    </span>
+                  ))}
+                </div>
+                {insights.findings.length > 0 ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-300" /> Recommendations ({insights.findings.length})
+                    </div>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
+                      {insights.findings.slice(0, 8).map((finding) => (
+                        <div key={`${finding.taskId}-${finding.code}`} className="rounded-lg border border-[#30363D] bg-[#161B22] p-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[11px] text-violet-300">{finding.taskId}</span>
+                            <span className={`text-[10px] uppercase tracking-wide ${finding.severity === 'critical' ? 'text-[#FFA198]' : finding.severity === 'warning' ? 'text-amber-300' : 'text-slate-500'}`}>{finding.severity}</span>
+                          </div>
+                          <p className="mt-1 text-xs font-medium text-white">{finding.message}</p>
+                          <p className="mt-1 text-[11px] text-slate-400">{finding.recommendation}</p>
+                        </div>
+                      ))}
+                    </div>
+                    {insights.findings.length > 8 && (
+                      <p className="text-[11px] text-slate-500">Showing 8 of {insights.findings.length} findings. Fix the highest-priority items first.</p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 text-xs text-emerald-300">
+                    <ShieldCheck className="w-4 h-4" /> No backlog quality issues detected.
+                  </div>
+                )}
+                <p className="text-[10px] text-slate-600">{insightsLoading ? 'Refreshing report…' : `Generated ${new Date(insights.generatedAt).toLocaleString()}`}</p>
+              </div>
+            )}
+          </section>
         )}
 
         {showJson && tasksJson && (

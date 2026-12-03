@@ -87,6 +87,10 @@ AutoDev Worker (worker/)
 - **Owner 2:** `owner2@demo.com` / `Owner@123` (role: `USER`)
 - **Reviewer:** `reviewer@demo.com` / `Reviewer@123` (role: `USER`)
 
+## Backlog Health Insights
+
+The Task Board includes a read-only backlog health report. It summarizes completion, ready-to-start work, blocked tasks, dependency coverage, and task priority distribution. It also flags missing descriptions, acceptance criteria, file hints, unfinished prerequisites, and high-priority work that needs human attention. The report is calculated from the current task list and never changes task data. Project owners and reviewers with project access can view it from the Task Board.
+
 ## Schedule Preview
 Project owners can preview the next five executions from **Project Settings → Schedule Preview** before saving a cron expression. The API validates both the cron expression and IANA timezone and returns ISO-8601 timestamps. Invalid stored schedules are skipped safely during scheduler initialization instead of crashing job registration.
 
