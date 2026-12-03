@@ -1,0 +1,18 @@
+{
+  "name": "@autodev/worker",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "src/runner.js",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@octokit/rest": "^21.1.1",
+    "cron-parser": "^4.9.0",
+    "diff": "^7.0.0",
+    "execa": "^9.5.2",
+    "node-cron": "^3.0.3",
+    "simple-git": "^3.27.0",
+    "zod": "^3.24.2"
+  }
+}
