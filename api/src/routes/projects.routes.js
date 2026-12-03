@@ -13,6 +13,7 @@ import {
   requireOwnerOrAdmin,
 } from '../middlewares/auth.middleware.js';
 import { decryptSecret } from '../services/crypto.service.js';
+import { getRepositoryActivity } from '../services/github.service.js';
 import { refreshProjectSchedule, validateSchedule } from '../../../worker/src/scheduler.js';
 import { env } from '../config/env.js';
 
@@ -277,6 +278,50 @@ router.post('/:id/reviewers', requireAuth, loadProjectAccess, requireProjectOwne
       await req.project.save();
     }
     return sendSuccess(res, { reviewers: req.project.reviewers }, 'Reviewer added');
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/:id/github-activity', requireAuth, loadProjectAccess, async (req, res, next) => {
+  try {
+    const { days } = z.object({
+      days: z.coerce.number().int().refine((value) => [7, 30, 90].includes(value), {
+        message: 'Days must be 7, 30, or 90',
+      }).default(30),
+    }).parse(req.query);
+
+    const owner = await User.findById(req.project.ownerId).select('+githubTokenEnc');
+    if (!owner?.githubTokenEnc) {
+      throw new AppError(400, 'GITHUB_NOT_CONNECTED', 'The project owner has not connected GitHub');
+    }
+
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+    const until = new Date().toISOString();
+    const pat = decryptSecret(owner.githubTokenEnc);
+    let activity;
+    try {
+      activity = await getRepositoryActivity(pat, {
+        owner: req.project.repo.owner,
+        repo: req.project.repo.name,
+        since,
+        until,
+      });
+    } catch (error) {
+      if (error.status === 404) {
+        throw new AppError(404, 'GITHUB_REPO_NOT_FOUND', 'Repository not found or inaccessible to the connected GitHub account');
+      }
+      if (error.status === 403) {
+        throw new AppError(403, 'GITHUB_ACCESS_DENIED', 'GitHub denied access or the API rate limit was reached');
+      }
+      throw error;
+    }
+
+    return sendSuccess(res, {
+      ...activity,
+      days,
+      repository: req.project.repo.owner + '/' + req.project.repo.name,
+    });
   } catch (err) {
     next(err);
   }
