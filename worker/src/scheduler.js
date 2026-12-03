@@ -4,13 +4,49 @@ import { executeRun, getActiveRunCount } from './runner.js';
 
 const scheduledJobs = new Map();
 
-export function computeNextRunAt(cronExpr, tz = 'Asia/Kolkata') {
-  try {
-    const interval = cronParser.parseExpression(cronExpr, { tz });
-    return interval.next().toDate();
-  } catch {
-    return null;
+/**
+ * Validate both parts of a project schedule before registering a cron job.
+ * node-cron validates the expression, while Intl validates IANA timezone names.
+ */
+export function validateSchedule(cronExpr, tz = 'Asia/Kolkata', options = {}) {
+  const count = Math.min(10, Math.max(1, Number(options.count) || 5));
+  const errors = [];
+
+  if (typeof cronExpr !== 'string' || !cronExpr.trim() || !cron.validate(cronExpr.trim())) {
+    errors.push('Cron expression must be a valid 5- or 6-field expression.');
   }
+
+  if (typeof tz !== 'string' || !tz.trim()) {
+    errors.push('Timezone is required.');
+  } else {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: tz.trim() }).format(new Date());
+    } catch {
+      errors.push(`Unknown timezone: ${tz}`);
+    }
+  }
+
+  if (errors.length) return { valid: false, errors, nextRuns: [] };
+
+  try {
+    const interval = cronParser.parseExpression(cronExpr.trim(), {
+      tz: tz.trim(),
+      currentDate: options.currentDate || new Date(),
+    });
+    const nextRuns = Array.from({ length: count }, () => interval.next().toDate());
+    return { valid: true, errors: [], nextRuns };
+  } catch (err) {
+    return {
+      valid: false,
+      errors: [err.message || 'Unable to calculate upcoming schedule times.'],
+      nextRuns: [],
+    };
+  }
+}
+
+export function computeNextRunAt(cronExpr, tz = 'Asia/Kolkata') {
+  const result = validateSchedule(cronExpr, tz, { count: 1 });
+  return result.valid ? result.nextRuns[0] : null;
 }
 
 export async function refreshProjectSchedule({ project, models, env, decryptToken }) {
@@ -24,14 +60,20 @@ export async function refreshProjectSchedule({ project, models, env, decryptToke
   const cronExpr = project.schedule?.cron;
   const tz = project.schedule?.tz || 'Asia/Kolkata';
 
-  if (!project.schedule?.enabled || !cronExpr || !cron.validate(cronExpr)) {
-    return;
+  if (!project.schedule?.enabled) {
+    await models.Project.updateOne({ _id: project._id }, { $set: { nextRunAt: null } });
+    return false;
   }
 
-  const nextRunAt = computeNextRunAt(cronExpr, tz);
-  if (nextRunAt) {
-    await models.Project.updateOne({ _id: project._id }, { $set: { nextRunAt } });
+  const validation = validateSchedule(cronExpr, tz, { count: 1 });
+  if (!validation.valid) {
+    await models.Project.updateOne({ _id: project._id }, { $set: { nextRunAt: null } });
+    console.warn(`[Scheduler] Skipping project ${key}: ${validation.errors.join(' ')}`);
+    return false;
   }
+
+  const nextRunAt = validation.nextRuns[0];
+  await models.Project.updateOne({ _id: project._id }, { $set: { nextRunAt } });
 
   const job = cron.schedule(
     cronExpr,
@@ -74,6 +116,7 @@ export async function refreshProjectSchedule({ project, models, env, decryptToke
   );
 
   scheduledJobs.set(key, job);
+  return true;
 }
 
 export async function initScheduler({ models, env, decryptToken }) {

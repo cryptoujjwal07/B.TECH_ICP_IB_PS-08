@@ -35,6 +35,7 @@
 - [x] P1: GitHub HMAC SHA-256 webhook handler (`POST /webhooks/github`)
 - [x] P1: Project Analytics dashboard (success rate, retries, cost in paise)
 - [x] P2: Heuristic warning for trivial tests (`expect(true)`) & opt-in `AUTO_MERGE_IF_GREEN`
+- [x] P1: Cron + IANA timezone validation, authenticated next-run preview, and scheduler startup guard
 - [ ] P1: Docker container sandbox (`dockerode`) — see Known Limitations
 
 ## Architecture
@@ -85,6 +86,9 @@ AutoDev Worker (worker/)
 - **Owner:** `owner@demo.com` / `Owner@123` (role: `USER`)
 - **Owner 2:** `owner2@demo.com` / `Owner@123` (role: `USER`)
 - **Reviewer:** `reviewer@demo.com` / `Reviewer@123` (role: `USER`)
+
+## Schedule Preview
+Project owners can preview the next five executions from **Project Settings → Schedule Preview** before saving a cron expression. The API validates both the cron expression and IANA timezone and returns ISO-8601 timestamps. Invalid stored schedules are skipped safely during scheduler initialization instead of crashing job registration.
 
 ## API Documentation
 Import `postman_collection.json` from the repository root into Postman. All endpoints live under `/api/v1` and return `{ success: true, data }` or `{ success: false, error: { code, message } }`.

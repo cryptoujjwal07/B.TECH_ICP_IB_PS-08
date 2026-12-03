@@ -14,6 +14,9 @@ export function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
+  const [schedulePreview, setSchedulePreview] = useState([]);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState('');
 
   const loadProject = async () => {
     setError('');
@@ -93,6 +96,23 @@ export function SettingsPage() {
       setError(err.message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSchedulePreview = async () => {
+    setPreviewLoading(true);
+    setPreviewError('');
+    setSchedulePreview([]);
+    try {
+      const result = await apiRequest(`/projects/${id}/schedule/preview`, {
+        method: 'POST',
+        body: JSON.stringify({ cron: form.cron, tz: form.tz, count: 5 }),
+      });
+      setSchedulePreview(result.nextRuns || []);
+    } catch (err) {
+      setPreviewError(err.message);
+    } finally {
+      setPreviewLoading(false);
     }
   };
 
@@ -229,6 +249,34 @@ export function SettingsPage() {
                   Enable Daily Schedule
                 </label>
               </div>
+            </div>
+
+            <div className="rounded-lg border border-[#30363D] bg-[#0D1117] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium text-white">Schedule Preview</p>
+                  <p className="text-xs text-slate-400">Check the next five run times before saving your cron settings.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSchedulePreview}
+                  disabled={previewLoading || !form.cron.trim() || !form.tz.trim()}
+                  className="px-3 py-2 rounded-md border border-[#7C3AED]/50 text-xs text-violet-300 hover:bg-[#7C3AED]/10 disabled:opacity-50"
+                >
+                  {previewLoading ? 'Calculating...' : 'Preview Schedule'}
+                </button>
+              </div>
+              {previewError && <p role="alert" className="text-xs text-[#FFA198]">{previewError}</p>}
+              {schedulePreview.length > 0 && (
+                <ol className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {schedulePreview.map((runAt, index) => (
+                    <li key={runAt} className="text-xs text-slate-300 flex items-center gap-2">
+                      <span className="text-violet-300 font-mono">{index + 1}.</span>
+                      <time dateTime={runAt}>{new Date(runAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

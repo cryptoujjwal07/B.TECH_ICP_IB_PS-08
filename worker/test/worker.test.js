@@ -6,6 +6,7 @@ import path from 'path';
 import { validateAndPreviewPatch, applyValidatedPatch } from '../src/patch.js';
 import { pickNextTask, explainTaskIneligibility } from '../src/picker.js';
 import { redactText } from '../src/redact.js';
+import { computeNextRunAt, validateSchedule } from '../src/scheduler.js';
 
 test('picker selects lowest priority then taskId and respects dependsOn and open PR', () => {
   const tasks = [
@@ -129,4 +130,27 @@ test('redactText masks tokens and secret patterns', () => {
   const out = redactText(input, ['mycustomsecret']);
   assert.equal(out.includes('ghp_'), false);
   assert.equal(out.includes('mysecrettoken123'), false);
+});
+
+
+test('scheduler validates cron expressions and IANA timezones', () => {
+  const valid = validateSchedule('0 2 * * *', 'Asia/Kolkata', {
+    count: 3,
+    currentDate: new Date('2026-12-01T00:00:00.000Z'),
+  });
+
+  assert.equal(valid.valid, true);
+  assert.equal(valid.nextRuns.length, 3);
+  assert.ok(valid.nextRuns[0] instanceof Date);
+  assert.ok(valid.nextRuns[1] > valid.nextRuns[0]);
+  assert.ok(valid.nextRuns[2] > valid.nextRuns[1]);
+
+  const invalidCron = validateSchedule('not-a-cron', 'Asia/Kolkata');
+  assert.equal(invalidCron.valid, false);
+  assert.match(invalidCron.errors.join(' '), /Cron expression/);
+
+  const invalidTimezone = validateSchedule('0 2 * * *', 'Mars/Olympus');
+  assert.equal(invalidTimezone.valid, false);
+  assert.match(invalidTimezone.errors.join(' '), /Unknown timezone/);
+  assert.equal(computeNextRunAt('invalid', 'Asia/Kolkata'), null);
 });

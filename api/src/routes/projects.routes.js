@@ -13,7 +13,7 @@ import {
   requireOwnerOrAdmin,
 } from '../middlewares/auth.middleware.js';
 import { decryptSecret } from '../services/crypto.service.js';
-import { refreshProjectSchedule } from '../../../worker/src/scheduler.js';
+import { refreshProjectSchedule, validateSchedule } from '../../../worker/src/scheduler.js';
 import { env } from '../config/env.js';
 
 const router = Router();
@@ -57,10 +57,23 @@ const CreateProjectSchema = z.object({
 });
 
 const UpdateProjectSchema = CreateProjectSchema.partial();
+const SchedulePreviewSchema = z.object({
+  cron: z.string().min(1),
+  tz: z.string().min(1),
+  count: z.coerce.number().int().min(1).max(10).default(5),
+});
+
+function assertValidSchedule(schedule) {
+  const result = validateSchedule(schedule.cron, schedule.tz, { count: 1 });
+  if (!result.valid) {
+    throw new AppError(400, 'INVALID_SCHEDULE', 'Project schedule is invalid', result.errors);
+  }
+}
 
 router.post('/', requireAuth, async (req, res, next) => {
   try {
     const data = CreateProjectSchema.parse(req.body);
+    assertValidSchedule(data.schedule || { cron: '0 2 * * *', tz: 'Asia/Kolkata' });
     const project = await Project.create({
       ...data,
       ownerId: req.user._id,
@@ -172,6 +185,25 @@ router.get('/', requireAuth, async (req, res, next) => {
   }
 });
 
+router.post('/:id/schedule/preview', requireAuth, loadProjectAccess, requireProjectOwner, async (req, res, next) => {
+  try {
+    const input = SchedulePreviewSchema.parse(req.body);
+    const result = validateSchedule(input.cron, input.tz, { count: input.count });
+    if (!result.valid) {
+      throw new AppError(400, 'INVALID_SCHEDULE', 'Unable to preview this schedule', result.errors);
+    }
+
+    return sendSuccess(res, {
+      valid: true,
+      cron: input.cron,
+      timezone: input.tz,
+      nextRuns: result.nextRuns.map((date) => date.toISOString()),
+    }, 'Upcoming schedule times calculated');
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/:id', requireAuth, loadProjectAccess, async (req, res, next) => {
   try {
     const activeLock = await Lock.findOne({ projectId: req.project._id }).lean();
@@ -188,6 +220,7 @@ router.get('/:id', requireAuth, loadProjectAccess, async (req, res, next) => {
 router.patch('/:id', requireAuth, loadProjectAccess, requireProjectOwner, async (req, res, next) => {
   try {
     const patch = UpdateProjectSchema.parse(req.body);
+    if (patch.schedule) assertValidSchedule(patch.schedule);
     const updated = await Project.findByIdAndUpdate(
       req.project._id,
       { $set: patch },
